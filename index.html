@@ -767,7 +767,7 @@
 
     <script>
         // App Version
-        const APP_VERSION = 'Phase 7 - v7.3 - Amendment payment reminder';
+        const APP_VERSION = 'Phase 7 - v7.4 - Booking deadline date fix';
         console.log('========================================');
         console.log('DINING REGISTRATION APP');
         console.log('Version:', APP_VERSION);
@@ -945,7 +945,7 @@
                 // Check if booking is closed
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);
-                const deadline = new Date(lastDayToBook);
+                const deadline = parseAirtableDate(lastDayToBook);
                 deadline.setHours(0, 0, 0, 0);
 
                 console.log('Today:', today);
@@ -1309,6 +1309,19 @@
                 const sequence = Math.floor(Math.random() * 900) + 100;
                 return `${datePrefix}-${sequence}`;
             }
+        }
+
+        // Parses DD/MM/YY or DD/MM/YYYY text (from Airtable formulas) as a UK date.
+        // new Date('11/01/27') would read it as US format (1 November), so it must not be used here.
+        function parseAirtableDate(dateString) {
+            if (typeof dateString === 'string' && dateString.match(/^\d{1,2}\/\d{1,2}\/\d{2,4}$/)) {
+                const parts = dateString.split('/');
+                const day = parseInt(parts[0]);
+                const month = parseInt(parts[1]) - 1;
+                const year = parts[2].length === 2 ? 2000 + parseInt(parts[2]) : parseInt(parts[2]);
+                return new Date(year, month, day);
+            }
+            return new Date(dateString);
         }
 
         function formatDate(dateString) {
