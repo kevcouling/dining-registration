@@ -571,7 +571,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             console.log('========================================');
             console.log('TABLE PLANNING ADMIN');
-            console.log('Version: v2.2 - 2024-12-22 - Print Fixes & Add Table');
+            console.log('Version: v2.3 - 2026-12-08 - Field name fixes');
             console.log('========================================');
             loadEvents();
         });
@@ -666,7 +666,7 @@
                     dinerType: record.fields['Diner Type'],
                     guestOf: record.fields['Guest Of'] || '',
                     dietary: getDietaryString(record.fields),
-                    specialRequests: record.fields['Special requests'] || '',
+                    specialRequests: record.fields['Special Requests'] || '',
                     tableNumber: record.fields['Table Number'] || null
                 }));
 
@@ -689,8 +689,8 @@
             if (fields['Shellfish']) dietary.push('No Shellfish');
             if (fields['Fish']) dietary.push('No Fish');
             if (fields['Nuts']) dietary.push('No Nuts');
-            if (fields['Other'] && fields['Other - Description']) {
-                dietary.push(fields['Other - Description']);
+            if (fields['Other'] && fields['Other Description']) {
+                dietary.push(fields['Other Description']);
             }
             return dietary.join(', ') || 'None';
         }
