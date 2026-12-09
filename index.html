@@ -779,7 +779,7 @@
         
         // Configuration
         // Address of the Cloudflare Worker that talks to Airtable (no token in this page)
-        const API_BASE = 'https://dining-api.morning-queen-dfff.workers.dev/';
+        const API_BASE = 'https://dining-api.morning-queen-dfff.workers.dev';
 
         async function api(path, options = {}) {
             const response = await fetch(API_BASE + path, {
