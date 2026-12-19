@@ -107,6 +107,65 @@
             font-weight: 500;
         }
 
+        .menu-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            font: inherit;
+            text-align: left;
+        }
+
+        .menu-toggle h3 {
+            margin-bottom: 0;
+        }
+
+        .menu-toggle-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border: 2px solid var(--navy);
+            border-radius: 50%;
+            color: var(--navy);
+            font-size: 1.4rem;
+            font-weight: 600;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .menu-toggle:hover .menu-toggle-icon,
+        .menu-toggle:focus-visible .menu-toggle-icon {
+            background: var(--navy);
+            color: var(--white);
+        }
+
+        #menuBody {
+            margin-top: 0.75rem;
+        }
+
+        .field-hint {
+            font-size: 0.875rem;
+            font-weight: 400;
+            color: var(--text-light);
+        }
+
+        .add-another-note {
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            background: #fff8e1;
+            border: 2px solid var(--gold);
+            border-radius: 4px;
+            color: var(--navy);
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
         .menu-section p {
             white-space: pre-line;
             color: var(--text-light);
@@ -622,11 +681,16 @@
         <div class="event-info" id="eventInfoSection" style="display: none;">
             <h2 id="eventName">Loading event information...</h2>
             <div class="event-detail">
-                <strong>Date:</strong> <span id="eventDate">-</span>
+                <strong>Meeting date:</strong> <span id="eventDate">-</span>
             </div>
             <div class="menu-section">
-                <h3>Menu</h3>
-                <p id="eventMenu">Loading menu...</p>
+                <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuBody">
+                    <h3>Menu</h3>
+                    <span class="menu-toggle-icon" id="menuToggleIcon" aria-hidden="true">+</span>
+                </button>
+                <div id="menuBody" hidden>
+                    <p id="eventMenu">Loading menu...</p>
+                </div>
             </div>
             <div class="cost-notice" id="costNotice">
                 <strong>Cost:</strong> <span id="eventCost">-</span>
@@ -634,10 +698,12 @@
         </div>
 
         <div class="submitted-diners" id="submittedDinersSection" style="display: none;">
-            <h2>Registered Diners</h2>
+            <h2 id="submittedDinersHeading">Registered Diners</h2>
+            <p class="field-hint" id="amendDinersNote" style="display: none; margin: -0.5rem 0 1rem;">Edit existing diners here or add new diners below</p>
             <div id="dinersTableContainer"></div>
             <div style="margin-top: 1.5rem; text-align: center;">
                 <button type="button" class="btn btn-primary" id="completeBookingBtn" style="min-width: 200px;">Complete Booking</button>
+                <p class="add-another-note">Or add another diner below</p>
             </div>
         </div>
 
@@ -679,12 +745,12 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="rank">Grand or Provincial Rank</label>
+                    <label for="rank">If the diner has Grand or Provincial Rank, please enter it below</label>
                     <input type="text" id="rank" name="rank">
                 </div>
 
                 <div class="dietary-section">
-                    <h3>Dietary Requirements</h3>
+                    <h3>Dietary Requirements <span class="field-hint">(tick all that apply)</span></h3>
                     <div class="checkbox-group">
                         <div class="checkbox-item">
                             <input type="checkbox" id="vegetarian" name="vegetarian">
@@ -731,11 +797,12 @@
 
                 <div class="form-group">
                     <label for="specialRequests">Special Requests</label>
-                    <textarea id="specialRequests" name="specialRequests" rows="3"></textarea>
+                    <p class="field-hint" id="specialRequestsHint" style="margin: 0 0 0.5rem;">Please let us know any special requests such as 'small portion', 'can I be seated with...', etc.</p>
+                    <textarea id="specialRequests" name="specialRequests" rows="3" aria-describedby="specialRequestsHint"></textarea>
                 </div>
 
                 <div class="button-group">
-                    <button type="submit" class="btn btn-primary">Submit Registration</button>
+                    <button type="submit" class="btn btn-primary">Add Diner</button>
                 </div>
             </form>
         </div>
@@ -744,7 +811,7 @@
     <div class="modal" id="confirmationModal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>Confirm Diner Details</h3>
+                <h3>Please check diner details</h3>
             </div>
             <div id="confirmationDetails"></div>
             <div class="button-group">
@@ -757,8 +824,8 @@
     <!-- Payment Information Modal -->
     <div class="modal" id="paymentModal">
         <div class="modal-content">
-            <div class="modal-header">
-                <h3>Booking Confirmed!</h3>
+            <div class="modal-header" id="paymentModalHeader">
+                <h3 id="paymentModalHeading">Booking confirmed!</h3>
             </div>
             <div id="paymentDetails" style="line-height: 1.8; padding: 1rem 0;"></div>
             <div class="button-group">
@@ -769,7 +836,7 @@
 
     <script>
         // App Version
-        const APP_VERSION = 'Phase 8 - v8.0 - Secure API (Cloudflare Worker)';
+        const APP_VERSION = 'Phase 8 - v8.3 - Tester feedback amendments (amend popups tidied)';
         console.log('========================================');
         console.log('DINING REGISTRATION APP');
         console.log('Version:', APP_VERSION);
@@ -805,6 +872,7 @@
         let registeredMembersFromAirtable = []; // Only Members/WM from Airtable (for Guest Of dropdown)
         let allDinersFromAirtable = []; // ALL diners from Airtable (for validation checks)
         let editingDinerIndex = null; // Index of diner being edited, null if adding new
+        let amendmentMade = false; // true once a diner has been added, edited or deleted while amending
         let removedPaidDiners = []; // Already-booked paying diners deleted during an amendment (refund due)
         const TREASURER_CONTACT = 'the Treasurer, Kev Couling, at <a href="mailto:info@kevincouling.co.uk">info@kevincouling.co.uk</a>';
 
@@ -823,6 +891,7 @@
             
             document.getElementById('closePaymentModal').addEventListener('click', closePaymentModal);
             document.getElementById('completeBookingBtn').addEventListener('click', completeBooking);
+            document.getElementById('menuToggle').addEventListener('click', toggleMenu);
 
             const otherCheckbox = document.getElementById('other');
             otherCheckbox.addEventListener('change', function() {
@@ -1086,6 +1155,7 @@
         function showAmendBookingInput() {
             bookingMode = 'amend';
             removedPaidDiners = [];
+            amendmentMade = false;
             
             // Hide mode selection, show booking ref input
             document.getElementById('bookingModeButtons').style.display = 'none';
@@ -1313,29 +1383,32 @@
             modal.classList.remove('active');
         }
 
-        function showPaymentModal() {
-            const modal = document.getElementById('paymentModal');
-            const detailsContainer = document.getElementById('paymentDetails');
-            
-            const lastDayToBook = formatDate(currentEventData['Last Day To Book']);
-            
-            detailsContainer.innerHTML = `
-                <p>Thank you for registering. Please note that your booking is not secured until you have paid the required dining fees – details of how to pay are shown below.</p>
-                <p><strong>Your booking reference number is ${currentBookingRef}.</strong> Please note this number as you will need it if you want to amend your booking.</p>
-                <p>Please note the last date for amendments is <strong>${lastDayToBook}</strong>.</p>
-                <div style="margin-top: 1.5rem; padding: 1rem; background: var(--light-gray); border-radius: 4px;">
-                    <h4 style="margin-top: 0; color: var(--navy);">Payment details:</h4>
-                    <p style="margin: 0.5rem 0;"><strong>By BACS (preferred)</strong><br>
-                    Account Name: Hicks Beach Lodge 2407<br>
-                    Sort code: 30-98-29<br>
-                    Account Number: 00134308</p>
-                    <p style="margin: 0.5rem 0;"><strong>Or by cheque</strong> made payable to 'Hicks Beach Lodge' to:<br>
-                    K. Couling, 2 Ashley Drive, Bussage, Stroud, Glos. GL6 8BY<br>
-                    <em>PLEASE POST IN GOOD TIME</em></p>
-                </div>
-            `;
-            
-            modal.classList.add('active');
+        // Expand / collapse the menu description (collapsed by default)
+        function toggleMenu() {
+            const toggle = document.getElementById('menuToggle');
+            const body = document.getElementById('menuBody');
+            const expanded = toggle.getAttribute('aria-expanded') === 'true';
+            toggle.setAttribute('aria-expanded', String(!expanded));
+            body.hidden = expanded;
+            document.getElementById('menuToggleIcon').textContent = expanded ? '+' : '\u2212';
+        }
+
+        // e.g. "Monday, 11th January" for the booking confirmation
+        function formatDateShort(dateString) {
+            if (!dateString) return '-';
+            let date;
+            if (typeof dateString === 'string' && dateString.match(/^\d{1,2}\/\d{1,2}\/\d{2,4}$/)) {
+                date = parseAirtableDate(dateString);
+            } else {
+                date = new Date(dateString);
+            }
+            if (isNaN(date)) return formatDate(dateString);
+            const day = date.getDate();
+            const suffix = (day % 100 >= 11 && day % 100 <= 13) ? 'th'
+                : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+            const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
+            const month = date.toLocaleDateString('en-GB', { month: 'long' });
+            return `${weekday}, ${day}<sup>${suffix}</sup> ${month}`;
         }
 
         function closePaymentModal() {
@@ -1343,62 +1416,110 @@
             modal.classList.remove('active');
         }
 
-        function completeBooking() {
-            const isAmend = bookingMode === 'amend';
-            let totalsHtml = '';
-            let hasAdditionalPayment = true;
-
-            if (isAmend) {
-                const summary = buildAmendmentSummaryHtml();
-                totalsHtml = summary.html;
-                hasAdditionalPayment = summary.hasPayment;
-            } else {
-                const totals = calculateTotalsPerMember();
-                const payingTotals = Object.entries(totals).filter(([member, total]) => total > 0);
-                if (payingTotals.length > 0) {
-                    totalsHtml = '<div style="margin: 1.5rem 0; padding: 1rem; background: var(--light-gray); border-radius: 4px;"><h4 style="margin-top: 0; color: var(--navy);">Totals to Pay:</h4><ul style="list-style: none; padding: 0;">';
-                    for (const [member, total] of payingTotals) {
-                        totalsHtml += `<li style="padding: 0.25rem 0;"><strong>${member}:</strong> £${total.toFixed(2)}</li>`;
-                    }
-                    totalsHtml += '</ul></div>';
-                }
-            }
-            
-            const modal = document.getElementById('paymentModal');
-            const detailsContainer = document.getElementById('paymentDetails');
-            
-            const lastDayToBook = formatDate(currentEventData['Last Day To Book']);
-            
-            // Amendments with nothing extra to pay still get a reminder to pay any outstanding balance
-            const paymentReminderHtml = (isAmend && !hasAdditionalPayment)
-                ? '<p style="margin: 0 0 0.75rem;"><strong>If you haven\'t yet paid for your meal(s), please do so asap to secure your booking.</strong></p>'
-                : '';
-
-            const paymentDetailsHtml = `
-                <div style="margin-top: 1.5rem; padding: 1rem; background: var(--light-gray); border-radius: 4px;">
-                    ${paymentReminderHtml}
-                    <h4 style="margin-top: 0; color: var(--navy);">Payment details:</h4>
+        const PAYMENT_DETAILS_HTML = `
+                <div style="margin-top: 1rem; padding: 1rem; background: var(--light-gray); border-radius: 4px;">
+                    <h4 style="margin: 0 0 0.5rem; color: var(--navy);">Payment details:</h4>
                     <p style="margin: 0.5rem 0;"><strong>By BACS (preferred)</strong><br>
-                    Account Name: Hicks Beach Lodge 2407<br>
-                    Sort code: 30-98-29<br>
-                    Account Number: 00134308</p>
-                    <p style="margin: 0.5rem 0;"><strong>Or by cheque</strong> made payable to 'Hicks Beach Lodge' to:<br>
-                    K. Couling, 2 Ashley Drive, Bussage, Stroud, Glos. GL6 8BY<br>
+                    Account name: Hicks Beach Lodge 2407<br>
+                    Sort code 30-98-29<br>
+                    Account Number 00134308</p>
+                    <p style="margin: 0.75rem 0 0.5rem;"><strong>Or by cheque,</strong> made payable to:<br>
+                    Hicks Beach Lodge 2407, to:<br>
+                    K Couling, 2 Ashley Drive, Bussage, Stroud Glos. GL6 8BY<br>
                     <em>PLEASE POST IN GOOD TIME</em></p>
                 </div>`;
 
-            const introHtml = isAmend
-                ? `<p>Thank you – your booking has been updated.${hasAdditionalPayment ? ' Please pay the additional amount shown below to secure the changes.' : ''}</p>`
-                : '<p>Thank you for registering. Please note that your booking is not secured until you have paid the required dining fees – details of how to pay are shown below.</p>';
-            
-            detailsContainer.innerHTML = `
-                ${introHtml}
-                <p><strong>Your booking reference number is ${currentBookingRef}.</strong> Please note this number as you will need it if you want to amend your booking.</p>
-                <p>Please note the last date for amendments is <strong>${lastDayToBook}</strong>.</p>
-                ${totalsHtml}
-                ${paymentDetailsHtml}
-            `;
-            
+        const POPUP_BOX_STYLE = 'margin: 1rem 0; padding: 1rem; background: var(--light-gray); border-radius: 4px;';
+
+        // One box listing an amount per person, e.g. "Totals to pay" or "Refund due"
+        function amountsBoxHtml(title, entries, extraStyle = '', footerHtml = '') {
+            let html = `<div style="${POPUP_BOX_STYLE} ${extraStyle}"><h4 style="margin: 0 0 0.5rem; color: var(--navy);">${title}</h4><ul style="list-style: none; padding: 0; margin: 0;">`;
+            entries.forEach(([person, amount]) => {
+                html += `<li style="padding: 0.25rem 0;"><strong>${person}</strong>: £${Math.abs(amount).toFixed(2)}</li>`;
+            });
+            html += '</ul>' + footerHtml + '</div>';
+            return html;
+        }
+
+        function completeBooking() {
+            const isAmend = bookingMode === 'amend';
+
+            // Opening a booking without changing anything is not an amendment:
+            // "Close Booking" just returns to the landing page.
+            if (isAmend && !amendmentMade) {
+                window.location.reload();
+                return;
+            }
+
+            const modal = document.getElementById('paymentModal');
+            const detailsContainer = document.getElementById('paymentDetails');
+            const lastDayToBook = formatDateShort(currentEventData['Last Day To Book']);
+            const refHtml = `<p style="font-size: 1.15rem; margin: 0.75rem 0;"><strong>Booking reference: ${currentBookingRef}</strong></p>`;
+
+            if (isAmend) {
+                document.getElementById('paymentModalHeading').textContent = 'Booking Updated!';
+                // Close the gap between the heading line and the "Thank you" message
+                document.getElementById('paymentModalHeader').style.marginBottom = '0.75rem';
+                detailsContainer.style.paddingTop = '0';
+
+                const changes = Object.entries(calculateAmendmentChanges());
+                const toPay = changes.filter(([, amount]) => amount > 0);
+                const refunds = changes.filter(([, amount]) => amount < 0);
+
+                const introHtml = toPay.length > 0
+                    ? '<p>Thank you – please pay the additional amount below and any amount outstanding from your previous booking to secure the changes.</p>'
+                    : '<p>Thank you</p>';
+
+                let bodyHtml = '';
+                if (toPay.length > 0) {
+                    bodyHtml += amountsBoxHtml('Additional meal cost to pay:', toPay);
+                }
+                if (refunds.length > 0) {
+                    bodyHtml += '<p style="margin-top: 1rem;">If you\'ve already paid, you are due a refund.</p>';
+                    bodyHtml += amountsBoxHtml('Refund due:', refunds, 'border-left: 4px solid var(--success);',
+                        `<p style="margin: 0.5rem 0 0;">Contact ${TREASURER_CONTACT} to arrange your refund.</p>`);
+                    // What the booking now costs, after the removed diners are taken off
+                    const remaining = Object.entries(calculateTotalsPerMember()).filter(([, total]) => total > 0);
+                    if (remaining.length > 0) {
+                        bodyHtml += amountsBoxHtml('Remaining dining fees for this booking:', remaining, '',
+                            '<p style="margin: 0.5rem 0 0;"><strong>If you haven\'t yet paid, please do so asap to secure your booking.</strong></p>');
+                    }
+                }
+                if (toPay.length === 0 && refunds.length === 0) {
+                    bodyHtml += '<p>If you haven\'t yet paid for your meal(s), please do so asap to secure your booking.</p>';
+                    // Remind them of the whole booking's meal cost (not itemised)
+                    const bookingTotal = Object.values(calculateTotalsPerMember()).reduce((sum, t) => sum + t, 0);
+                    if (bookingTotal > 0) {
+                        bodyHtml += `<p>As a reminder, your total meal cost is <strong>£${bookingTotal.toFixed(2)}</strong></p>`;
+                    }
+                    bodyHtml += `<div style="${POPUP_BOX_STYLE}"><strong>No additional payment is due for this amendment.</strong></div>`;
+                }
+
+                detailsContainer.innerHTML = `
+                    ${introHtml}
+                    ${refHtml}
+                    <p style="margin-bottom: 0.75rem;">The last date for further bookings and amendments is <strong>${lastDayToBook}</strong></p>
+                    ${bodyHtml}
+                    ${PAYMENT_DETAILS_HTML}
+                `;
+            } else {
+                document.getElementById('paymentModalHeading').textContent = 'Booking confirmed!';
+                document.getElementById('paymentModalHeader').style.marginBottom = '';
+                detailsContainer.style.paddingTop = '';
+
+                const payingTotals = Object.entries(calculateTotalsPerMember()).filter(([, total]) => total > 0);
+                const totalsHtml = payingTotals.length > 0 ? amountsBoxHtml('Totals to pay', payingTotals) : '';
+
+                detailsContainer.innerHTML = `
+                    ${refHtml}
+                    <p style="margin-bottom: 0.75rem;"><strong>Please note your booking reference as you will need this if you want to amend your booking.</strong></p>
+                    <p style="margin-bottom: 0.75rem;">The last date for bookings and amendments is <strong>${lastDayToBook}</strong></p>
+                    <p>Your booking is not secure until you have paid the required dining fees.</p>
+                    ${totalsHtml}
+                    ${PAYMENT_DETAILS_HTML}
+                `;
+            }
+
             modal.classList.add('active');
         }
 
@@ -1442,6 +1563,8 @@
                 await updateTotalsToPay();
                 updateMastersGuestCounter();
                 
+                if (bookingMode === 'amend') amendmentMade = true;
+                updateSubmittedDinersList();
                 showSuccess(`Successfully deleted ${diner.name}`);
                 
             } catch (error) {
@@ -1584,6 +1707,7 @@
                     showSuccess(`Successfully registered ${pendingDiner.name}!`);
                 }
                 
+                if (bookingMode === 'amend') amendmentMade = true;
                 console.log('Updated submitted diners list:', submittedDiners);
                 
                 // Reset editing mode
@@ -1629,6 +1753,15 @@
             }
 
             section.style.display = 'block';
+
+            const isAmend = bookingMode === 'amend';
+            document.getElementById('submittedDinersHeading').textContent = isAmend
+                ? `Diners already registered in booking ${currentBookingRef}`
+                : 'Registered Diners';
+            document.getElementById('amendDinersNote').style.display = isAmend ? 'block' : 'none';
+            document.getElementById('completeBookingBtn').textContent = (isAmend && !amendmentMade)
+                ? 'Close Booking'
+                : 'Complete Booking';
             
             // Build table
             let tableHtml = `
@@ -1686,8 +1819,10 @@
 
             // Calculate and display totals per paying member
             if (bookingMode === 'amend') {
-                // When amending, show only the change: extra cost to pay and/or refund due
-                tableHtml += buildAmendmentSummaryHtml().html;
+                // When amending, show only the change: extra cost to pay and/or refund due.
+                // Nothing is shown until an amendment has actually been made.
+                const summary = buildAmendmentSummaryHtml();
+                if (amendmentMade) tableHtml += summary.html;
             } else {
                 const totals = calculateTotalsPerMember();
                 const payingTotals = Object.entries(totals).filter(([member, total]) => total > 0);
