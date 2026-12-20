@@ -849,7 +849,7 @@
 
     <script>
         // App Version
-        const APP_VERSION = 'Phase 8 - v8.4 - Tester feedback round 2';
+        const APP_VERSION = 'Phase 8 - v8.5 - Close returns to start';
         console.log('========================================');
         console.log('DINING REGISTRATION APP');
         console.log('Version:', APP_VERSION);
@@ -1455,9 +1455,10 @@
             return `${weekday}, ${day}<sup>${suffix}</sup> ${month}`;
         }
 
+        // The booking is finished once this popup is closed: return to the start page
+        // (the forms are cleared on load, so nothing from this booking carries over)
         function closePaymentModal() {
-            const modal = document.getElementById('paymentModal');
-            modal.classList.remove('active');
+            window.location.reload();
         }
 
         const PAYMENT_DETAILS_HTML = `
