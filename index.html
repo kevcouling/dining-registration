@@ -107,6 +107,20 @@
             font-weight: 500;
         }
 
+        .meeting-date {
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: var(--navy);
+        }
+
+        /* Required field left empty on submit */
+        .field-error,
+        .field-error:focus {
+            border: 2px solid #c62828 !important;
+            box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.25) !important;
+            background-color: #fff5f5 !important;
+        }
+
         .menu-toggle {
             display: flex;
             align-items: center;
@@ -662,14 +676,14 @@
 
         <div id="amendBookingRefInput" class="form-card" style="display: none;">
             <h2>Enter Your Booking Reference</h2>
-            <form id="bookingRefForm">
+            <form id="bookingRefForm" autocomplete="off">
                 <div class="form-group">
                     <label for="bookingRefInput">Booking Reference <span class="required">*</span></label>
                     <input type="text" id="bookingRefInput" name="bookingRef" placeholder="e.g. 251212-001" required>
                 </div>
                 <div class="form-group">
                     <label for="bookingSurnameInput">Surname of anyone in the booking <span class="required">*</span></label>
-                    <input type="text" id="bookingSurnameInput" name="bookingSurname" autocomplete="family-name" required>
+                    <input type="text" id="bookingSurnameInput" name="bookingSurname" autocomplete="off" required>
                 </div>
                 <div class="button-group">
                     <button type="submit" class="btn btn-primary">Retrieve Booking</button>
@@ -679,9 +693,8 @@
         </div>
 
         <div class="event-info" id="eventInfoSection" style="display: none;">
-            <h2 id="eventName">Loading event information...</h2>
             <div class="event-detail">
-                <strong>Meeting date:</strong> <span id="eventDate">-</span>
+                <strong>Meeting date:</strong> <span id="eventDate" class="meeting-date">-</span>
             </div>
             <div class="menu-section">
                 <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuBody">
@@ -715,7 +728,7 @@
                 <strong id="mastersGuestCounterText"></strong>
             </div>
             
-            <form id="dinerForm">
+            <form id="dinerForm" autocomplete="off">
                 <div class="form-group">
                     <label for="name">Name <span class="required">*</span></label>
                     <input type="text" id="name" name="name" required>
@@ -836,7 +849,7 @@
 
     <script>
         // App Version
-        const APP_VERSION = 'Phase 8 - v8.3 - Tester feedback amendments (amend popups tidied)';
+        const APP_VERSION = 'Phase 8 - v8.4 - Tester feedback round 2';
         console.log('========================================');
         console.log('DINING REGISTRATION APP');
         console.log('Version:', APP_VERSION);
@@ -892,6 +905,23 @@
             document.getElementById('closePaymentModal').addEventListener('click', closePaymentModal);
             document.getElementById('completeBookingBtn').addEventListener('click', completeBooking);
             document.getElementById('menuToggle').addEventListener('click', toggleMenu);
+
+            // Outline any required field left empty when someone tries to submit.
+            // The browser fires 'invalid' on each empty required field; the outline clears once it's filled in.
+            ['dinerForm', 'bookingRefForm'].forEach(formId => {
+                const form = document.getElementById(formId);
+                form.addEventListener('invalid', e => e.target.classList.add('field-error'), true);
+                ['input', 'change'].forEach(evt => form.addEventListener(evt, e => {
+                    if (e.target.classList.contains('field-error') && e.target.checkValidity()) {
+                        e.target.classList.remove('field-error');
+                    }
+                }));
+            });
+
+            // Some browsers (notably Firefox) restore typed values when the page is reloaded
+            // or revisited with Back. Always start with empty forms.
+            clearAllForms();
+            window.addEventListener('pageshow', e => { if (e.persisted) clearAllForms(); });
 
             const otherCheckbox = document.getElementById('other');
             otherCheckbox.addEventListener('change', function() {
@@ -956,7 +986,6 @@
             console.log('=== DISPLAYING EVENT DATA ===');
             console.log('Event data received:', eventData);
             
-            document.getElementById('eventName').textContent = eventData['Event Name'] || 'Event';
             document.getElementById('eventDate').textContent = formatDate(eventData['Event Date']) || '-';
             document.getElementById('eventMenu').textContent = eventData['Menu Text'] || 'Menu information not available';
             
@@ -1221,7 +1250,6 @@
                 updateSubmittedDinersList();
                 updateMastersGuestCounter();
                 
-                showSuccess(`Booking ${bookingRef} retrieved successfully!`);
                 
             } catch (error) {
                 console.error('Error retrieving booking:', error);
@@ -1381,6 +1409,22 @@
         function closeModal() {
             const modal = document.getElementById('confirmationModal');
             modal.classList.remove('active');
+        }
+
+        function clearAllForms() {
+            ['bookingRefForm', 'dinerForm'].forEach(id => {
+                const form = document.getElementById(id);
+                form.reset();
+                form.querySelectorAll('.field-error').forEach(el => el.classList.remove('field-error'));
+            });
+        }
+
+        // Display order for lists of diners: Hicks Beach WM, then Members, then everyone else
+        // (within each group, the order they were added)
+        function dinerSortRank(diner) {
+            if (diner.dinerType === 'Hicks Beach WM') return 0;
+            if (diner.dinerType === 'Member') return 1;
+            return 2;
         }
 
         // Expand / collapse the menu description (collapsed by default)
@@ -1779,7 +1823,10 @@
                     <tbody>
             `;
 
-            submittedDiners.forEach((diner, index) => {
+            submittedDiners
+                .map((diner, index) => ({ diner, index }))
+                .sort((a, b) => dinerSortRank(a.diner) - dinerSortRank(b.diner) || a.index - b.index)
+                .forEach(({ diner, index }) => {
                 const dietary = [];
                 if (diner.vegetarian) dietary.push('Vegetarian');
                 if (diner.vegan) dietary.push('Vegan');
