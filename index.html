@@ -849,7 +849,7 @@
 
     <script>
         // App Version
-        const APP_VERSION = 'Phase 8 - v8.5 - Close returns to start';
+        const APP_VERSION = 'Phase 8 - v8.6 - Fewer Airtable calls';
         console.log('========================================');
         console.log('DINING REGISTRATION APP');
         console.log('Version:', APP_VERSION);
@@ -859,10 +859,16 @@
         // Address of the Cloudflare Worker that talks to Airtable (no token in this page)
         const API_BASE = 'https://dining-api.morning-queen-dfff.workers.dev';
 
+        // Signed event details from the server, sent back with each request so it needn't look them up again
+        let eventPass = null;
+
         async function api(path, options = {}) {
+            const headers = {};
+            if (options.body) headers['Content-Type'] = 'application/json';
+            if (eventPass) headers['X-Event-Pass'] = eventPass;
             const response = await fetch(API_BASE + path, {
                 method: options.method || 'GET',
-                headers: options.body ? { 'Content-Type': 'application/json' } : {},
+                headers,
                 body: options.body ? JSON.stringify(options.body) : undefined
             });
             const data = await response.json().catch(() => ({}));
@@ -949,6 +955,7 @@
             try {
                 const event = await api('/event');
                 currentEventData = event.fields;
+                eventPass = event.eventPass || null;
                 displayEventData(currentEventData);
                 console.log('✓ Active event loaded successfully:', currentEventData);
             } catch (error) {
@@ -1167,14 +1174,25 @@
             console.log('Starting new booking with ref:', currentBookingRef);
         }
 
+        function setEventDiners(diners) {
+            allDinersFromAirtable = diners;
+            registeredMembersFromAirtable = diners.filter(d =>
+                d.dinerType === 'Member' || d.dinerType === 'Hicks Beach WM'
+            );
+        }
+
+        // Keep the event's diner list in step with a change just saved, without asking Airtable for it all again.
+        // The server still checks the Master's Guest and WM limits against live data on every save.
+        function updateEventDiner(recordId, diner) {
+            const others = allDinersFromAirtable.filter(d => d.id !== recordId);
+            setEventDiners(diner ? [...others, { id: recordId, name: diner.name, dinerType: diner.dinerType }] : others);
+        }
+
         // Names and diner types of everyone booked for the active event (no other details)
         async function loadRegisteredDiners() {
             try {
                 const data = await api('/event/diners');
-                allDinersFromAirtable = data.diners;
-                registeredMembersFromAirtable = allDinersFromAirtable.filter(d =>
-                    d.dinerType === 'Member' || d.dinerType === 'Hicks Beach WM'
-                );
+                setEventDiners(data.diners);
                 console.log('✓ Loaded diners for this event:', allDinersFromAirtable.length);
             } catch (error) {
                 console.error('Error loading diners:', error);
@@ -1235,6 +1253,7 @@
                     specialRequests: record.fields['Special Requests'] || '',
                     guestOf: record.fields['Guest Of'] || '',
                     recordId: record.id,
+                    savedTotal: record.fields['Total To Pay'], // Total To Pay currently held in Airtable
                     cost: calculateDinerCost(record.fields['Diner Type']),
                     originalCost: calculateDinerCost(record.fields['Diner Type']), // cost when the booking was first made
                     isExisting: true // already booked before this amendment
@@ -1602,8 +1621,8 @@
                 // Remove from local array
                 submittedDiners.splice(index, 1);
                 
-                // Reload data and update display
-                await loadRegisteredDiners();
+                // Update display
+                updateEventDiner(recordId, null);
                 updateSubmittedDinersList();
                 await updateTotalsToPay();
                 updateMastersGuestCounter();
@@ -1659,9 +1678,8 @@
             cancelBtn.disabled = true;
 
             try {
-                // Re-check the Master's Guest limit against live Airtable data before saving
+                // Re-check the Master's Guest limit before saving (the server also checks it against live data)
                 if (pendingDiner.dinerType === 'Master\'s Guest') {
-                    await loadRegisteredDiners();
                     const editingRecordId = editingDinerIndex !== null
                         ? (submittedDiners[editingDinerIndex].recordId || submittedDiners[editingDinerIndex].id)
                         : null;
@@ -1689,13 +1707,22 @@
                 const costPerMeal = currentEventData['Cost Per Meal'] || 0;
                 const individualCost = calculateDinerCost(pendingDiner.dinerType);
 
+                // Work out this diner's Total To Pay now, so it is saved with their other details
+                const dinersAfterSave = submittedDiners.slice();
+                dinersAfterSave[editingDinerIndex !== null ? editingDinerIndex : dinersAfterSave.length] =
+                    { ...pendingDiner, guestOf: guestOfValue, cost: individualCost };
+                const payer = guestOfValue || pendingDiner.name;
+                const totalToPay = payer === pendingDiner.name
+                    ? (calculateTotalsPerMember(false, dinersAfterSave)[payer] || 0)
+                    : 0;
+
                 const airtableData = {
                     fields: {
                         'Name': pendingDiner.name,
                         'Diner Type': pendingDiner.dinerType,
                         'Grand or Provincial Rank': pendingDiner.rank || '',
                         'Guest Of': guestOfValue,
-                        'Total To Pay': 0, // Will be updated after all diners submitted
+                        'Total To Pay': totalToPay,
                         'Vegetarian': pendingDiner.vegetarian,
                         'Vegan': pendingDiner.vegan,
                         'Pescatarian': pendingDiner.pescatarian,
@@ -1736,6 +1763,7 @@
                         recordId: result.id,
                         guestOf: guestOfValue,
                         cost: individualCost,
+                        savedTotal: totalToPay,
                         isExisting: submittedDiners[editingDinerIndex].isExisting || false,
                         originalCost: submittedDiners[editingDinerIndex].originalCost
                     };
@@ -1747,7 +1775,8 @@
                         id: result.id,
                         recordId: result.id,
                         guestOf: guestOfValue,
-                        cost: individualCost
+                        cost: individualCost,
+                        savedTotal: totalToPay
                     });
                     showSuccess(`Successfully registered ${pendingDiner.name}!`);
                 }
@@ -1761,8 +1790,8 @@
                 // Close modal first
                 closeModal();
                 
-                // Reload registered diners from Airtable
-                await loadRegisteredDiners();
+                // Add the change to the list of diners for this event
+                updateEventDiner(result.id, pendingDiner);
                 
                 // Then update the display
                 updateSubmittedDinersList();
@@ -1779,6 +1808,14 @@
             } catch (error) {
                 console.error('=== SUBMIT ERROR ===');
                 console.error('Error:', error);
+                if (error.status === 409) {
+                    // Someone else has just taken the last Master's Guest place, or booked in the WM
+                    alert(error.message);
+                    closeModal();
+                    await loadRegisteredDiners();
+                    updateMastersGuestCounter();
+                    return;
+                }
                 showError(`Failed to submit registration: ${error.message}`);
             } finally {
                 // Always re-enable buttons
@@ -1949,7 +1986,8 @@
                 const totalToPay = totals[guestOf] || 0;
                 
                 // Only update if this person is the one paying (their name matches guestOf)
-                if (diner.name === guestOf) {
+                // and the amount differs from what Airtable already holds
+                if (diner.name === guestOf && diner.savedTotal !== totalToPay) {
                     const recordId = diner.recordId || diner.id;
                     
                     console.log(`Updating ${diner.name} with total: £${totalToPay}`);
@@ -1963,7 +2001,7 @@
                     const promise = api(`/diners/${recordId}`, {
                         method: 'POST',
                         body: { bookingRef: currentBookingRef, token: bookingToken, fields: updateData.fields }
-                    });
+                    }).then(() => { diner.savedTotal = totalToPay; });
                     
                     updatePromises.push(promise);
                 }
@@ -2026,10 +2064,10 @@
         }
 
         // onlyNew = true counts only diners added during this amendment
-        function calculateTotalsPerMember(onlyNew = false) {
+        function calculateTotalsPerMember(onlyNew = false, diners = submittedDiners) {
             const totals = {};
             
-            submittedDiners.forEach(diner => {
+            diners.forEach(diner => {
                 if (onlyNew && diner.isExisting) return;
                 const guestOf = diner.guestOf || diner.name;
                 const cost = diner.cost || 0;
